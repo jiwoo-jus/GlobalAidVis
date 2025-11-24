@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AidData Visualization Project</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f6fa;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 900px;
+            width: 100%;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 50px;
+        }
+        
+        h1 {
+            font-size: 32px;
+            color: #1e3a5f;
+            margin-bottom: 12px;
+            text-align: center;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #64748b;
+            font-size: 16px;
+            margin-bottom: 40px;
+        }
+        
+        .viz-grid {
+            display: grid;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .viz-card {
+            background: #f8f9fa;
+            border: 2px solid #e9ecef;
+            border-radius: 12px;
+            padding: 30px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            text-decoration: none;
+            color: inherit;
+            display: block;
+        }
+        
+        .viz-card:hover {
+            border-color: #1e3a5f;
+            transform: translateY(-4px);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+        }
+        
+        .viz-number {
+            display: inline-block;
+            background: #1e3a5f;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            text-align: center;
+            line-height: 40px;
+            font-weight: 700;
+            font-size: 18px;
+            margin-bottom: 15px;
+        }
+        
+        .viz-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #1e3a5f;
+            margin-bottom: 10px;
+        }
+        
+        .viz-description {
+            color: #64748b;
+            line-height: 1.6;
+            font-size: 14px;
+        }
+        
+        .viz-tech {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #e9ecef;
+            font-size: 12px;
+            color: #94a3b8;
+            font-weight: 500;
+        }
+        
+        .footer {
+            text-align: center;
+            padding-top: 20px;
+            border-top: 1px solid #e9ecef;
+            color: #94a3b8;
+            font-size: 13px;
+        }
+        
+        .footer a {
+            color: #1e3a5f;
+            text-decoration: none;
+            font-weight: 500;
+        }
+        
+        .footer a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Interactive Global Aid Visualization</h1>
+        <p class="subtitle">Discover patterns and trends in international financial aid flows with interactive visualizations</p>
+        
+        <div class="viz-grid">
+            <a href="viz1_chord_diagram.html" class="viz-card">
+                <div class="viz-number">1</div>
+                <div class="viz-title">Donor-Recipient Relationships</div>
+                <div class="viz-description">
+                    Chord diagram showing financial aid flows between top 20 donors and top 10 recipients. 
+                    Explore who donates to whom and how much with interactive filtering and hover effects.
+                </div>
+                <div class="viz-tech">Technique: Chord Diagram | Interactive filters and click-to-select</div>
+            </a>
+            
+            <a href="viz2_sankey_diagram.html" class="viz-card">
+                <div class="viz-number">2</div>
+                <div class="viz-title">Donor-Purpose-Recipient Flow</div>
+                <div class="viz-description">
+                    Sankey diagram revealing how donations flow from donors through purposes to recipients. 
+                    Understand the distribution of aid purposes between country pairs.
+                </div>
+                <div class="viz-tech">Technique: Sankey Diagram | Toggle filtering by donors, purposes, recipients</div>
+            </a>
+            
+            <a href="viz3_temporal_parallel_coordinates.html" class="viz-card">
+                <div class="viz-number">3</div>
+                <div class="viz-title">Temporal Aid Flow Analysis</div>
+                <div class="viz-description">
+                    Time-series visualization showing how donation patterns change from 1973 to 2013. 
+                    Discover trends, sudden changes, and historical context with playback controls.
+                </div>
+                <div class="viz-tech">Technique: Temporal Snapshots + Timeline | Play/pause and year navigation</div>
+            </a>
+        </div>
+        
+        <div class="footer">
+            <a href="https://www.aiddata.org/data/aiddata-core-research-release-level-1-3-1" target="_blank" rel="noopener noreferrer">AidData Dataset</a> | <a href="https://github.com/jiwoo-jus/GlobalAidVis.git" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
+        </div>
+    </div>
+    
+    <script>
+        // Add back button listener for pages that navigate here
+        window.addEventListener('popstate', function(event) {
+            // Handle browser back button if needed
+        });
+    </script>
+</body>
+</html>

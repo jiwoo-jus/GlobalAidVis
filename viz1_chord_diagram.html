@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualization 1: Donor-Recipient Relationships (Chord Diagram)</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        label {
+            font-weight: 600;
+            color: #555;
+        }
+        select, input {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        button {
+            padding: 8px 16px;
+            background-color: #1e3a5f;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: background-color 0.3s;
+        }
+        button:hover {
+            background-color: #2c5282;
+        }
+        #chart {
+            display: flex;
+            justify-content: center;
+            margin: 20px 0;
+        }
+        .tooltip {
+            position: absolute;
+            padding: 12px;
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            border-radius: 5px;
+            pointer-events: none;
+            font-size: 13px;
+            line-height: 1.4;
+            max-width: 300px;
+            z-index: 1000;
+        }
+        .info-panel {
+            margin-top: 20px;
+            padding: 20px;
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .info-panel h3 {
+            margin-top: 0;
+            color: #1e3a5f;
+            font-size: 18px;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+        .stat-item {
+            padding: 15px;
+            background-color: white;
+            border-radius: 6px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+            border: 1px solid #e9ecef;
+        }
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+            text-transform: uppercase;
+        }
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div style="margin-bottom: 20px;">
+            <a href="index.html" style="display: inline-flex; align-items: center; gap: 5px; color: #1e3a5f; text-decoration: none; font-weight: 600; font-size: 14px;">
+                <span>←</span> Back to Index
+            </a>
+        </div>
+        <h1>Visualization 1: Donor-Recipient Relationships</h1>
+        <p class="subtitle">Interactive Chord Diagram showing financial aid flows between top 20 donors and top 10 recipients</p>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label for="minAmount">Min Amount:</label>
+                <input type="text" id="minAmount" value="$0" placeholder="e.g., $1,000,000">
+            </div>
+            <div class="control-group">
+                <label for="countryFilter">Filter Country:</label>
+                <select id="countryFilter">
+                    <option value="all">All Countries</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <button onclick="updateVisualization()">Apply Filter</button>
+                <button onclick="resetFilters()">Reset</button>
+            </div>
+        </div>
+
+        <div class="info-panel">
+            <h3>Key Insights</h3>
+            <p style="font-size: 13px; color: #555; margin-bottom: 10px;">
+                <strong>Legend:</strong> Countries in <span style="color: #d32f2f; font-weight: bold;">red</span> are among top 10 recipients. 
+                Arc thickness = total aid given + received. Ribbon thickness = aid amount between specific donor-recipient pair.
+            </p>
+            <div class="stats">
+                <div class="stat-item">
+                    <div class="stat-label">Total Donations</div>
+                    <div class="stat-value" id="totalDonations">-</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Total Amount</div>
+                    <div class="stat-value" id="totalAmount">-</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Top Donor</div>
+                    <div class="stat-value" id="topDonor">-</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Top Recipient</div>
+                    <div class="stat-value" id="topRecipient">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="chart"></div>
+    </div>
+
+    <script>
+        let rawData = [];
+        let filteredData = [];
+        const width = 1200;
+        const height = 1200;
+        const outerRadius = Math.min(width, height) * 0.4;
+        const innerRadius = outerRadius - 40;
+
+        // Color scales
+        const donorColor = d3.scaleOrdinal(d3.schemeSet3);
+        const recipientColor = d3.scaleOrdinal(d3.schemePastel1);
+
+        // Create tooltip
+        const tooltip = d3.select("body").append("div")
+            .attr("class", "tooltip")
+            .style("opacity", 0);
+
+        // Load and process data
+        d3.csv("filtered_data.csv").then(data => {
+            rawData = data;
+            
+            // Populate country filter
+            const allCountries = new Set([...data.map(d => d.donor), ...data.map(d => d.recipient)]);
+            const sortedCountries = Array.from(allCountries).sort();
+            
+            const select = d3.select("#countryFilter");
+            sortedCountries.forEach(country => {
+                select.append("option").attr("value", country).text(country);
+            });
+
+            updateVisualization();
+        });
+
+        function updateVisualization() {
+            const minAmountInput = document.getElementById("minAmount").value.replace(/[^0-9]/g, '');
+            const minAmount = +minAmountInput || 0;
+            const countryFilter = document.getElementById("countryFilter").value;
+
+            // Filter data
+            filteredData = rawData.filter(d => {
+                const amount = +d.commitment_amount_usd_constant;
+                const matchesAmount = amount >= minAmount;
+                const matchesCountry = countryFilter === "all" || 
+                                     d.donor === countryFilter || 
+                                     d.recipient === countryFilter;
+                return matchesAmount && matchesCountry;
+            });
+
+            // Get top 20 donors by total donation amount
+            const donorTotals = d3.rollup(filteredData, 
+                v => d3.sum(v, d => +d.commitment_amount_usd_constant), 
+                d => d.donor);
+            const topDonors = Array.from(donorTotals.entries())
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 20)
+                .map(d => d[0]);
+            
+            // Get top 10 recipients by total received amount
+            const recipientTotals = d3.rollup(filteredData, 
+                v => d3.sum(v, d => +d.commitment_amount_usd_constant), 
+                d => d.recipient);
+            const topRecipients = Array.from(recipientTotals.entries())
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 10)
+                .map(d => d[0]);
+            
+            // Filter data to only include top donors and recipients
+            const topFilteredData = filteredData.filter(d => 
+                topDonors.includes(d.donor) && topRecipients.includes(d.recipient)
+            );
+
+            // Aggregate data by donor-recipient pairs
+            const flowMap = new Map();
+            topFilteredData.forEach(d => {
+                const key = `${d.donor}->${d.recipient}`;
+                const amount = +d.commitment_amount_usd_constant;
+                flowMap.set(key, (flowMap.get(key) || 0) + amount);
+            });
+
+            // Get unique donors and recipients from top filtered data
+            const donors = topDonors;
+            const recipients = topRecipients;
+            const allNodes = [...new Set([...donors, ...recipients])];
+            
+            // Create matrix (symmetric to show both donor and recipient flows)
+            const matrix = Array(allNodes.length).fill(0).map(() => Array(allNodes.length).fill(0));
+            
+            flowMap.forEach((amount, key) => {
+                const [donor, recipient] = key.split('->');
+                const donorIdx = allNodes.indexOf(donor);
+                const recipientIdx = allNodes.indexOf(recipient);
+                if (donorIdx >= 0 && recipientIdx >= 0) {
+                    // Fill both directions to ensure arc thickness reflects both given and received amounts
+                    matrix[donorIdx][recipientIdx] = amount;
+                    matrix[recipientIdx][donorIdx] = amount;
+                }
+            });
+
+            drawChord(matrix, allNodes, donors, recipients);
+            updateStats();
+        }
+
+        function drawChord(matrix, names, donors, recipients) {
+            // Clear previous chart
+            d3.select("#chart").selectAll("*").remove();
+
+            const svg = d3.select("#chart")
+                .append("svg")
+                .attr("width", width)
+                .attr("height", height)
+                .append("g")
+                .attr("transform", `translate(${width/2},${height/2})`);
+
+            const chord = d3.chord()
+                .padAngle(0.05)
+                .sortSubgroups(d3.descending);
+
+            const arc = d3.arc()
+                .innerRadius(innerRadius)
+                .outerRadius(outerRadius);
+
+            const ribbon = d3.ribbon()
+                .radius(innerRadius);
+
+            const chords = chord(matrix);
+
+            // Draw groups (arcs)
+            const group = svg.append("g")
+                .selectAll("g")
+                .data(chords.groups)
+                .join("g");
+
+            group.append("path")
+                .attr("fill", d => {
+                    const name = names[d.index];
+                    return donors.includes(name) ? donorColor(name) : recipientColor(name);
+                })
+                .attr("stroke", d => d3.rgb(donors.includes(names[d.index]) ? donorColor(names[d.index]) : recipientColor(names[d.index])).darker())
+                .attr("d", arc)
+                .attr("class", d => `arc-path arc-${d.index}`)
+                .on("mouseover", function(event, d) {
+                    const name = names[d.index];
+                    const type = donors.includes(name) ? "Donor" : "Recipient";
+                    const amount = d.value;
+                    
+                    // Fade all elements
+                    svg.selectAll("path").attr("opacity", 0.1);
+                    svg.selectAll(".label").style("opacity", 0.2);
+                    
+                    // Highlight current arc
+                    d3.select(this).attr("opacity", 1);
+                    
+                    // Highlight current label
+                    svg.select(`.label-${d.index}`).style("opacity", 1).style("font-weight", "700");
+                    
+                    // Highlight connected ribbons and their labels
+                    svg.selectAll(".ribbon")
+                        .filter(r => r.source.index === d.index || r.target.index === d.index)
+                        .each(function(r) {
+                            d3.select(this).attr("opacity", 0.8).attr("stroke-width", 2);
+                            svg.select(`.label-${r.source.index}`).style("opacity", 1);
+                            svg.select(`.label-${r.target.index}`).style("opacity", 1);
+                        });
+                    
+                    tooltip.transition().duration(200).style("opacity", .9);
+                    tooltip.html(`
+                        <strong>${name}</strong><br/>
+                        Type: ${type}<br/>
+                        Total: $${formatAmount(amount)}<br/>
+                        <em style="color: #aaa;">Click to filter</em>
+                    `)
+                    .style("left", (event.pageX + 10) + "px")
+                    .style("top", (event.pageY - 28) + "px");
+                })
+                .on("mouseout", function() {
+                    // Restore all opacities
+                    svg.selectAll(".arc-path").attr("opacity", 1);
+                    svg.selectAll(".ribbon").attr("opacity", 0.6).attr("stroke-width", 1);
+                    svg.selectAll(".label").style("opacity", 1).style("font-weight", "600");
+                    tooltip.transition().duration(500).style("opacity", 0);
+                })
+                .on("click", function(event, d) {
+                    const name = names[d.index];
+                    document.getElementById("countryFilter").value = name;
+                    updateVisualization();
+                });
+
+            // Add labels
+            group.append("text")
+                .each(d => { d.angle = (d.startAngle + d.endAngle) / 2; })
+                .attr("dy", ".35em")
+                .attr("transform", d => `
+                    rotate(${(d.angle * 180 / Math.PI - 90)})
+                    translate(${outerRadius + 20})
+                    ${d.angle > Math.PI ? "rotate(180)" : ""}
+                `)
+                .attr("text-anchor", d => d.angle > Math.PI ? "end" : null)
+                .attr("class", d => `label label-${d.index}`)
+                .text(d => names[d.index])
+                .style("font-size", "11px")
+                .style("font-weight", "600")
+                .style("fill", d => {
+                    const name = names[d.index];
+                    // Different color for recipients
+                    return recipients.includes(name) ? "#d32f2f" : "#333";
+                })
+                .style("opacity", 1)
+                .style("transition", "opacity 0.2s");
+
+            // Draw ribbons (connections)
+            svg.append("g")
+                .selectAll("path")
+                .data(chords)
+                .join("path")
+                .attr("class", "ribbon")
+                .attr("d", ribbon)
+                .attr("fill", d => donorColor(names[d.source.index]))
+                .attr("stroke", d => d3.rgb(donorColor(names[d.source.index])).darker())
+                .attr("opacity", 0.6)
+                .attr("stroke-width", 1)
+                .on("mouseover", function(event, d) {
+                    const sourceName = names[d.source.index];
+                    const targetName = names[d.target.index];
+                    const amount = d.source.value;
+                    
+                    // Fade everything
+                    svg.selectAll("path").attr("opacity", 0.1);
+                    svg.selectAll(".label").style("opacity", 0.2);
+                    
+                    // Highlight this ribbon
+                    d3.select(this).attr("opacity", 0.9).attr("stroke-width", 2);
+                    
+                    // Highlight connected arcs and labels
+                    svg.select(`.arc-${d.source.index}`).attr("opacity", 1);
+                    svg.select(`.arc-${d.target.index}`).attr("opacity", 1);
+                    svg.select(`.label-${d.source.index}`).style("opacity", 1).style("font-weight", "700");
+                    svg.select(`.label-${d.target.index}`).style("opacity", 1).style("font-weight", "700");
+                    
+                    tooltip.transition().duration(200).style("opacity", .9);
+                    tooltip.html(`
+                        <strong>${sourceName} → ${targetName}</strong><br/>
+                        Amount: $${formatAmount(amount)}
+                    `)
+                    .style("left", (event.pageX + 10) + "px")
+                    .style("top", (event.pageY - 28) + "px");
+                })
+                .on("mouseout", function() {
+                    svg.selectAll(".arc-path").attr("opacity", 1);
+                    svg.selectAll(".ribbon").attr("opacity", 0.6).attr("stroke-width", 1);
+                    svg.selectAll(".label").style("opacity", 1).style("font-weight", "600");
+                    tooltip.transition().duration(500).style("opacity", 0);
+                });
+        }
+
+        function updateStats() {
+            const totalDonations = filteredData.length;
+            const totalAmount = d3.sum(filteredData, d => +d.commitment_amount_usd_constant);
+            
+            // Calculate top donor and recipient
+            const donorTotals = d3.rollup(filteredData, 
+                v => d3.sum(v, d => +d.commitment_amount_usd_constant), 
+                d => d.donor);
+            const topDonor = Array.from(donorTotals.entries())
+                .sort((a, b) => b[1] - a[1])[0];
+            
+            const recipientTotals = d3.rollup(filteredData, 
+                v => d3.sum(v, d => +d.commitment_amount_usd_constant), 
+                d => d.recipient);
+            const topRecipient = Array.from(recipientTotals.entries())
+                .sort((a, b) => b[1] - a[1])[0];
+
+            document.getElementById("totalDonations").textContent = totalDonations.toLocaleString();
+            document.getElementById("totalAmount").textContent = "$" + formatAmount(totalAmount);
+            document.getElementById("topDonor").textContent = topDonor ? topDonor[0] : "-";
+            document.getElementById("topRecipient").textContent = topRecipient ? topRecipient[0] : "-";
+        }
+
+        function formatAmount(amount) {
+            if (amount >= 1e9) return (amount / 1e9).toFixed(2) + "B";
+            if (amount >= 1e6) return (amount / 1e6).toFixed(2) + "M";
+            if (amount >= 1e3) return (amount / 1e3).toFixed(2) + "K";
+            return amount.toFixed(2);
+        }
+
+        function resetFilters() {
+            document.getElementById("minAmount").value = "$0";
+            document.getElementById("countryFilter").value = "all";
+            updateVisualization();
+        }
+        
+        // Format input on blur
+        document.addEventListener('DOMContentLoaded', function() {
+            const minAmountInput = document.getElementById('minAmount');
+            minAmountInput.addEventListener('blur', function() {
+                const value = this.value.replace(/[^0-9]/g, '');
+                if (value) {
+                    this.value = '$' + parseInt(value).toLocaleString();
+                } else {
+                    this.value = '$0';
+                }
+            });
+            minAmountInput.addEventListener('focus', function() {
+                const value = this.value.replace(/[^0-9]/g, '');
+                this.value = value || '';
+            });
+        });
+    </script>
+</body>
+</html>

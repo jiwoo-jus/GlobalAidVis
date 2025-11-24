@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualization 2: Donor-Purpose-Recipient Flow (Sankey Diagram)</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/d3-sankey@0.12.3/dist/d3-sankey.min.js"></script>
+    <style>
+                /* Dimmed node label style */
+                .dimmed-label {
+                    opacity: 0.15 !important;
+                }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        #chart {
+            display: flex;
+            justify-content: center;
+            margin: 20px 0;
+            overflow-x: auto;
+        }
+        .tooltip {
+            position: absolute;
+            padding: 12px;
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            border-radius: 5px;
+            pointer-events: none;
+            font-size: 13px;
+            line-height: 1.4;
+            max-width: 350px;
+            z-index: 1000;
+        }
+        .node rect {
+            cursor: pointer;
+            stroke: #000;
+            stroke-width: 1px;
+            transition: opacity 0.2s;
+        }
+        .node rect.dimmed {
+            opacity: 0.1;
+        }
+        .node rect.node-highlighted {
+            opacity: 1;
+            stroke-width: 2px;
+        }
+        .node text {
+            pointer-events: none;
+            text-shadow: 0 1px 0 #fff;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .link {
+            fill: none;
+            stroke-opacity: 0.5;
+            transition: stroke-opacity 0.2s;
+        }
+        .link.highlighted {
+            stroke-opacity: 0.9;
+        }
+        .link.dimmed {
+            stroke-opacity: 0.05;
+        }
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-top: 30px;
+            padding: 20px;
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            flex-wrap: wrap;
+        }
+        .legend-section {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .legend-title {
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: #1e3a5f;
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+            font-size: 15px;
+        }
+        .legend-title:hover {
+            color: #2c5282;
+        }
+        .legend-toggle {
+            margin-left: 8px;
+            font-size: 10px;
+            transition: transform 0.2s;
+        }
+        .legend-toggle.expanded {
+            transform: rotate(90deg);
+        }
+        .legend-content {
+            display: none;
+        }
+        .legend-content.expanded {
+            display: block;
+        }
+        .legend-controls {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 8px;
+            font-size: 12px;
+            padding: 4px 0;
+            border-bottom: 1px solid #ddd;
+        }
+        .legend-checkbox-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+            user-select: none;
+        }
+        .legend-checkbox-wrapper:hover {
+            opacity: 0.7;
+        }
+        .legend-checkbox {
+            width: 16px;
+            height: 16px;
+            border: 2px solid #666;
+            border-radius: 3px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            background-color: #fff;
+        }
+        .legend-checkbox.checked::before {
+            content: '✔️';
+            color: #2c5aa0;
+            font-weight: bold;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            cursor: pointer;
+            padding: 2px 0;
+        }
+        .legend-item:hover {
+            background-color: #f5f5f5;
+        }
+        .legend-item-checkbox {
+            width: 14px;
+            height: 14px;
+            border: 1.5px solid #888;
+            border-radius: 2px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            background-color: #fff;
+            flex-shrink: 0;
+        }
+        .legend-item-checkbox.checked::before {
+            content: '✔️';
+            color: #2c5aa0;
+            font-weight: bold;
+        }
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 3px;
+        }
+        .info-panel {
+            margin-top: 20px;
+            padding: 20px;
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .info-panel h3 {
+            margin-top: 0;
+            color: #1e3a5f;
+            font-size: 18px;
+        }
+        .info-text {
+            color: #495057;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .details-panel {
+            margin-top: 20px;
+            padding: 20px;
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .details-title {
+            margin: 0 0 10px 0;
+            font-weight: 600;
+            color: #333;
+        }
+        table.details-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        table.details-table th,
+        table.details-table td {
+            border: 1px solid #ddd;
+            padding: 6px 8px;
+            text-align: left;
+        }
+        table.details-table th {
+            background-color: #e9ecef;
+            font-weight: 600;
+            cursor: pointer;
+            user-select: none;
+            position: relative;
+            padding-right: 20px;
+            color: #1e3a5f;
+        }
+        table.details-table th:hover {
+            background-color: #dee2e6;
+        }
+        table.details-table th .sort-indicator {
+            position: absolute;
+            right: 6px;
+            font-size: 10px;
+            color: #666;
+        }
+        table.details-table tbody tr:nth-child(even) {
+            background-color: #f9fafc;
+        }
+        .sort-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 4px 0 10px 0;
+            font-size: 13px;
+            color: #444;
+        }
+        .sort-controls label {
+            font-weight: 500;
+        }
+        .sort-controls select {
+            padding: 3px 6px;
+            font-size: 12px;
+            border-radius: 3px;
+            border: 1px solid #ccc;
+            background-color: #fff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div style="margin-bottom: 20px;">
+            <a href="index.html" style="display: inline-flex; align-items: center; gap: 5px; color: #1e3a5f; text-decoration: none; font-weight: 600; font-size: 14px;">
+                <span>←</span> Back to Index
+            </a>
+        </div>
+        <h1>Visualization 2: Donor-Purpose-Recipient Flow</h1>
+        <p class="subtitle">Sankey Diagram showing how donations flow from donors through purposes to recipients (Top 20 Donors, Top 5 Purposes, Top 10 Recipients)</p>
+
+        <div id="chart"></div>
+
+        <div class="legend">
+            <div class="legend-section">
+                <div class="legend-title" data-target="donorContent">
+                    Donors
+                    <span class="legend-toggle">▶</span>
+                </div>
+                <div class="legend-content" id="donorContent">
+                <div class="legend-controls">
+                    <div class="legend-checkbox-wrapper" id="donorSelectAll">
+                        <div class="legend-checkbox checked" id="donorSelectAllBox"></div>
+                        <span>Select All</span>
+                    </div>
+                </div>
+                <div id="donorLegend"></div>
+                </div>
+            </div>
+            <div class="legend-section">
+                <div class="legend-title" data-target="purposeContent">
+                    Purposes
+                    <span class="legend-toggle">▶</span>
+                </div>
+                <div class="legend-content" id="purposeContent">
+                <div class="legend-controls">
+                    <div class="legend-checkbox-wrapper" id="purposeSelectAll">
+                        <div class="legend-checkbox checked" id="purposeSelectAllBox"></div>
+                        <span>Select All</span>
+                    </div>
+                </div>
+                <div id="purposeLegend"></div>
+                </div>
+            </div>
+            <div class="legend-section">
+                <div class="legend-title" data-target="recipientContent">
+                    Recipients
+                    <span class="legend-toggle">▶</span>
+                </div>
+                <div class="legend-content" id="recipientContent">
+                <div class="legend-controls">
+                    <div class="legend-checkbox-wrapper" id="recipientSelectAll">
+                        <div class="legend-checkbox checked" id="recipientSelectAllBox"></div>
+                        <span>Select All</span>
+                    </div>
+                </div>
+                <div id="recipientLegend"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="details-panel">
+            <h3 class="details-title" id="detailsTitle">Click a node to see details</h3>
+            <div id="detailsTableContainer"></div>
+        </div>
+    </div>
+
+    <script>
+        let rawData = [];
+        let hiddenDonors = new Set();
+        let hiddenPurposes = new Set();
+        let hiddenRecipients = new Set();
+        const width = 1300;
+        const height = 800;
+        const margin = {top: 10, right: 260, bottom: 10, left: 160};
+
+        // Color schemes
+        const donorColor = d3.scaleOrdinal(d3.schemeCategory10);
+        const purposeColor = d3.scaleOrdinal(d3.schemeSet2);
+        const recipientColor = d3.scaleOrdinal(d3.schemePastel1);
+
+        // Create tooltip
+        const tooltip = d3.select("body").append("div")
+            .attr("class", "tooltip")
+            .style("opacity", 0);
+
+        // Load data
+        d3.csv("filtered_data.csv").then(data => {
+            rawData = data;
+            updateVisualization();
+            setupLegendToggles();
+        });
+
+        function setupLegendToggles() {
+            document.querySelectorAll('.legend-title').forEach(title => {
+                title.addEventListener('click', () => {
+                    const targetId = title.getAttribute('data-target');
+                    const content = document.getElementById(targetId);
+                    const toggle = title.querySelector('.legend-toggle');
+                    
+                    content.classList.toggle('expanded');
+                    toggle.classList.toggle('expanded');
+                });
+            });
+        }
+
+        function updateVisualization() {
+            // Get top 5 purposes from all data
+            const purposeTotals = d3.rollup(rawData, 
+                v => d3.sum(v, d => +d.commitment_amount_usd_constant),
+                d => d.coalesced_purpose_name
+            );
+            const top5Purposes = Array.from(purposeTotals.entries())
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 5)
+                .map(d => d[0]);
+
+            // Filter data based on legend toggle state (using raw names only)
+            let filteredData = rawData.filter(d => {
+                const isTop5Purpose = top5Purposes.includes(d.coalesced_purpose_name);
+                const donorHidden = hiddenDonors.has(d.donor);
+                const purposeHidden = hiddenPurposes.has(d.coalesced_purpose_name);
+                const recipientHidden = hiddenRecipients.has(d.recipient);
+                return isTop5Purpose && !donorHidden && !purposeHidden && !recipientHidden;
+            });
+
+            // Aggregate flows as full triplets: donor -> purpose -> recipient
+            const tripletMap = new Map();
+            filteredData.forEach(d => {
+                const key = `${d.donor}||${d.coalesced_purpose_name}||${d.recipient}`;
+                tripletMap.set(key, (tripletMap.get(key) || 0) + (+d.commitment_amount_usd_constant));
+            });
+
+            // Create nodes and links for a 3-layer Sankey (donor → purpose → recipient)
+            const nodes = [];
+            const nodeMap = new Map();
+            let nodeIndex = 0;
+
+            function getNodeIndex(name, type) {
+                const key = `${name}-${type}`;
+                if (!nodeMap.has(key)) {
+                    nodeMap.set(key, nodeIndex++);
+                    nodes.push({ name, type });
+                }
+                return nodeMap.get(key);
+            }
+
+            const links = [];
+            tripletMap.forEach((value, key) => {
+                const [donor, purpose, recipient] = key.split('||');
+
+                const donorIndex = getNodeIndex(donor, 'donor');
+                const purposeIndex = getNodeIndex(purpose, 'purpose');
+                const recipientIndex = getNodeIndex(recipient, 'recipient');
+
+                // Donor -> Purpose link
+                links.push({
+                    source: donorIndex,
+                    target: purposeIndex,
+                    value: value,
+                    donor: donor,
+                    purpose: purpose,
+                    recipient: recipient
+                });
+
+                // Purpose -> Recipient link
+                links.push({
+                    source: purposeIndex,
+                    target: recipientIndex,
+                    value: value,
+                    donor: donor,
+                    purpose: purpose,
+                    recipient: recipient
+                });
+            });
+
+            drawSankey(nodes, links);
+        }
+
+        function drawSankey(nodes, links) {
+            // Clear previous chart
+            d3.select("#chart").selectAll("*").remove();
+
+            const svg = d3.select("#chart")
+                .append("svg")
+                .attr("width", width + margin.left + margin.right)
+                .attr("height", height + margin.top + margin.bottom)
+                .append("g")
+                .attr("transform", `translate(${margin.left},${margin.top})`);
+
+            // Create Sankey layout
+            const sankey = d3.sankey()
+                .nodeWidth(20)
+                .nodePadding(15)
+                .extent([[0, 0], [width, height]]);
+
+            const {nodes: sankeyNodes, links: sankeyLinks} = sankey({
+                nodes: nodes.map(d => Object.assign({}, d)),
+                links: links.map(d => Object.assign({}, d))
+            });
+
+            // Draw links
+            const linkSelection = svg.append("g")
+                .selectAll("path")
+                .data(sankeyLinks)
+                .join("path")
+                .attr("class", "link")
+                .attr("d", d3.sankeyLinkHorizontal())
+                .attr("stroke", d => {
+                    const sourceType = d.source.type;
+                    if (sourceType === 'donor') return donorColor(d.donor || d.source.name);
+                    if (sourceType === 'purpose') return purposeColor(d.purpose || d.source.name);
+                    return recipientColor(d.recipient || d.source.name);
+                })
+                .attr("stroke-width", d => Math.max(1, d.width))
+                .on("mouseover", function(event, d) {
+                    const hasClickedNode = node.selectAll("rect.node-highlighted").size() > 0;
+                    if (!hasClickedNode) {
+                        // Dim all links and nodes
+                        linkSelection.classed("dimmed", true);
+                        node.selectAll("rect").classed("dimmed", true);
+                        
+                        // Highlight this link
+                        d3.select(this).classed("dimmed", false).classed("highlighted", true);
+                        
+                        // Highlight connected nodes
+                        node.selectAll("rect")
+                            .filter(n => n.index === d.source.index || n.index === d.target.index)
+                            .classed("dimmed", false);
+                    }
+                    
+                    tooltip.transition().duration(200).style("opacity", .9);
+                    tooltip.html(`
+                        <strong>${d.source.name} → ${d.target.name}</strong><br/>
+                        Amount: $${formatAmount(d.value)}<br/>
+                        ${d.source.type === 'donor' ? 'Donor → Purpose' : 'Purpose → Recipient'}
+                    `)
+                    .style("left", (event.pageX + 10) + "px")
+                    .style("top", (event.pageY - 28) + "px");
+                })
+                .on("mouseout", function() {
+                    const hasClickedNode = node.selectAll("rect.node-highlighted").size() > 0;
+                    if (!hasClickedNode) {
+                        linkSelection.classed("dimmed", false).classed("highlighted", false);
+                        node.selectAll("rect").classed("dimmed", false);
+                    }
+                    tooltip.transition().duration(500).style("opacity", 0);
+                });
+
+            // Draw nodes
+            const node = svg.append("g")
+                .selectAll("g")
+                .data(sankeyNodes)
+                .join("g")
+                .attr("class", "node");
+
+            // Add node rectangles
+            node.append("rect")
+                .attr("x", d => d.x0)
+                .attr("y", d => d.y0)
+                .attr("height", d => d.y1 - d.y0)
+                .attr("width", d => d.x1 - d.x0)
+                .attr("fill", d => {
+                    if (d.type === 'donor') return donorColor(d.name);
+                    if (d.type === 'purpose') return purposeColor(d.name);
+                    return recipientColor(d.name);
+                })
+                .on("mouseover", function(event, d) {
+                    // Dim all links, nodes, and labels
+                    linkSelection.classed("dimmed", true).classed("highlighted", false);
+                    node.selectAll("rect").classed("dimmed", true);
+                    node.selectAll("text").classed("dimmed-label", true);
+
+                    // Highlight connected links
+                    linkSelection
+                        .filter(l => l.source.index === d.index || l.target.index === d.index)
+                        .classed("dimmed", false)
+                        .classed("highlighted", true);
+
+                    // Highlight this node and its label
+                    d3.select(this).classed("dimmed", false);
+                    node.selectAll("text")
+                        .filter(n => n.index === d.index)
+                        .classed("dimmed-label", false);
+
+                    tooltip.transition().duration(200).style("opacity", .9);
+                    tooltip.html(`
+                        <strong>${d.name}</strong><br/>
+                        Type: ${d.type.charAt(0).toUpperCase() + d.type.slice(1)}<br/>
+                        Total: $${formatAmount(d.value)}
+                    `)
+                    .style("left", (event.pageX + 10) + "px")
+                    .style("top", (event.pageY - 28) + "px");
+                })
+                .on("mouseout", function() {
+                    // Only clear hover effects if no node is clicked
+                    const hasClickedNode = node.selectAll("rect.node-highlighted").size() > 0;
+                    if (!hasClickedNode) {
+                        linkSelection.classed("dimmed", false).classed("highlighted", false);
+                        node.selectAll("rect").classed("dimmed", false);
+                        node.selectAll("text").classed("dimmed-label", false);
+                    }
+                    tooltip.transition().duration(500).style("opacity", 0);
+                })
+                .on("click", function(event, d) {
+                    const isAlreadyHighlighted = d3.select(this).classed("node-highlighted");
+
+                    // Clear all highlighting
+                    linkSelection.classed("highlighted", false).classed("dimmed", false);
+                    node.selectAll("rect").classed("node-highlighted", false).classed("dimmed", false);
+                    node.selectAll("text").classed("dimmed-label", false);
+
+                    // Reset title/table to default
+                    d3.select("#detailsTitle").text("Click a node to see details");
+                    d3.select("#detailsTableContainer").html("");
+
+                    if (!isAlreadyHighlighted) {
+                        // Dim all
+                        linkSelection.classed("dimmed", true);
+                        node.selectAll("rect").classed("dimmed", true);
+                        node.selectAll("text").classed("dimmed-label", true);
+
+                        // Highlight selected node and its label
+                        d3.select(this).classed("node-highlighted", true).classed("dimmed", false);
+                        node.selectAll("text")
+                            .filter(n => n.index === d.index)
+                            .classed("dimmed-label", false);
+
+                        const connectedLinks = sankeyLinks.filter(l => l.source.index === d.index || l.target.index === d.index);
+
+                        // Highlight connected links
+                        linkSelection
+                            .filter(l => l.source.index === d.index || l.target.index === d.index)
+                            .classed("highlighted", true)
+                            .classed("dimmed", false);
+
+                        // Highlight connected nodes and their labels
+                        connectedLinks.forEach(link => {
+                            node.selectAll("rect")
+                                .filter(n => n.index === link.source.index || n.index === link.target.index)
+                                .classed("dimmed", false);
+                            node.selectAll("text")
+                                .filter(n => n.index === link.source.index || n.index === link.target.index)
+                                .classed("dimmed-label", false);
+                        });
+
+                        // Update details table under the chart
+                        updateDetailsTable(d, connectedLinks);
+                    }
+                });
+
+            function updateDetailsTable(nodeData, connectedLinks) {
+                const typeLabel = nodeData.type === 'donor' ? 'Donor' :
+                    nodeData.type === 'purpose' ? 'Purpose' : 'Recipient';
+                const title = `${typeLabel}: ${nodeData.name}`;
+                d3.select("#detailsTitle").text(title);
+
+                if (!connectedLinks.length) {
+                    d3.select("#detailsTableContainer").html("<em>No related donations found.</em>");
+                    return;
+                }
+
+                // Fixed table columns: Donor / Purpose / Recipient / Amount
+                const rows = connectedLinks.map(l => ({
+                    donor: l.donor,
+                    purpose: l.purpose,
+                    recipient: l.recipient,
+                    amount: l.value
+                }));
+
+                // Initialize sort state if not exists
+                if (!nodeData._sortKey) {
+                    nodeData._sortKey = "amount";
+                    nodeData._sortDir = "desc";
+                }
+
+                // Apply sorting
+                rows.sort((a, b) => {
+                    if (nodeData._sortKey === "amount") {
+                        return nodeData._sortDir === "desc" ? b.amount - a.amount : a.amount - b.amount;
+                    } else {
+                        const av = (a[nodeData._sortKey] || "").toString();
+                        const bv = (b[nodeData._sortKey] || "").toString();
+                        return nodeData._sortDir === "desc" ? bv.localeCompare(av) : av.localeCompare(bv);
+                    }
+                });
+
+                const table = d3.select("#detailsTableContainer")
+                    .html("")
+                    .append("table")
+                    .attr("class", "details-table");
+
+                const thead = table.append("thead").append("tr");
+                
+                // Create sortable headers
+                const columns = [
+                    { key: "donor", label: "Donor" },
+                    { key: "purpose", label: "Purpose" },
+                    { key: "recipient", label: "Recipient" },
+                    { key: "amount", label: "Amount (USD, constant)" }
+                ];
+
+                columns.forEach(col => {
+                    const th = thead.append("th")
+                        .text(col.label)
+                        .on("click", () => {
+                            // Toggle sort direction if same column, otherwise default to desc
+                            if (nodeData._sortKey === col.key) {
+                                nodeData._sortDir = nodeData._sortDir === "desc" ? "asc" : "desc";
+                            } else {
+                                nodeData._sortKey = col.key;
+                                nodeData._sortDir = col.key === "amount" ? "desc" : "asc";
+                            }
+                            updateDetailsTable(nodeData, connectedLinks);
+                        });
+                    
+                    // Add sort indicator if this is the active sort column
+                    if (nodeData._sortKey === col.key) {
+                        th.append("span")
+                            .attr("class", "sort-indicator")
+                            .html(nodeData._sortDir === "desc" ? "▼" : "▲");
+                    }
+                });
+
+                const tbody = table.append("tbody");
+                rows.forEach(r => {
+                    const tr = tbody.append("tr");
+                    tr.append("td").text(r.donor || "-");
+                    tr.append("td").text(r.purpose || "-");
+                    tr.append("td").text(r.recipient || "-");
+                    tr.append("td").text(`$${formatAmount(r.amount)}`);
+                });
+            }
+
+            // Add node labels
+            node.append("text")
+                .attr("x", d => d.x0 < width / 2 ? d.x1 + 6 : d.x0 - 6)
+                .attr("y", d => (d.y1 + d.y0) / 2)
+                .attr("dy", "0.35em")
+                .attr("text-anchor", d => d.x0 < width / 2 ? "start" : "end")
+                .text(d => d.name)
+                .style("font-size", "11px");
+
+            updateLegend(sankeyNodes);
+        }
+
+        function updateLegend(nodes) {
+            // Clear legends
+            d3.select("#donorLegend").selectAll("*").remove();
+            d3.select("#purposeLegend").selectAll("*").remove();
+            d3.select("#recipientLegend").selectAll("*").remove();
+
+            // Legend uses all top candidates from rawData, not just currently visible sankeyNodes,
+            // so items remain toggleable after being hidden.
+
+            // Get top 20 donors and top 10 recipients
+            const donorTotals = d3.rollup(rawData,
+                v => d3.sum(v, d => +d.commitment_amount_usd_constant),
+                d => d.donor
+            );
+            const donors = Array.from(donorTotals.entries())
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 20)
+                .map(d => ({ name: d[0], type: 'donor' }));
+
+            const recipientTotals = d3.rollup(rawData,
+                v => d3.sum(v, d => +d.commitment_amount_usd_constant),
+                d => d.recipient
+            );
+            const recipients = Array.from(recipientTotals.entries())
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 10)
+                .map(d => ({ name: d[0], type: 'recipient' }));
+
+            // Purposes are already limited to top 5 in updateVisualization
+            const purposeTotals = d3.rollup(rawData,
+                v => d3.sum(v, d => +d.commitment_amount_usd_constant),
+                d => d.coalesced_purpose_name
+            );
+            const purposes = Array.from(purposeTotals.entries())
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 5)
+                .map(d => ({ name: d[0], type: 'purpose' }));
+
+            function createLegendItem(containerId, dataArray, type) {
+                const container = d3.select(containerId);
+
+                dataArray.forEach(d => {
+                    const isHidden =
+                        type === 'donor' ? hiddenDonors.has(d.name) :
+                        type === 'purpose' ? hiddenPurposes.has(d.name) :
+                        hiddenRecipients.has(d.name);
+
+                    const item = container.append("div")
+                        .attr("class", "legend-item")
+                        .on("click", () => {
+                            if (type === 'donor') {
+                                if (hiddenDonors.has(d.name)) hiddenDonors.delete(d.name);
+                                else hiddenDonors.add(d.name);
+                            } else if (type === 'purpose') {
+                                if (hiddenPurposes.has(d.name)) hiddenPurposes.delete(d.name);
+                                else hiddenPurposes.add(d.name);
+                            } else {
+                                if (hiddenRecipients.has(d.name)) hiddenRecipients.delete(d.name);
+                                else hiddenRecipients.add(d.name);
+                            }
+                            updateVisualization();
+                        });
+
+                    // Add checkbox
+                    item.append("div")
+                        .attr("class", `legend-item-checkbox ${isHidden ? '' : 'checked'}`);
+
+                    item.append("div")
+                        .attr("class", "legend-color")
+                        .style("background-color", () => {
+                            if (type === 'donor') return donorColor(d.name);
+                            if (type === 'purpose') return purposeColor(d.name);
+                            return recipientColor(d.name);
+                        });
+
+                    item.append("span").text(d.name);
+                });
+            }
+
+            createLegendItem("#donorLegend", donors, 'donor');
+            createLegendItem("#purposeLegend", purposes, 'purpose');
+            createLegendItem("#recipientLegend", recipients, 'recipient');
+
+            // Wire up "Select All" checkboxes for each legend group
+            const donorSelectAll = document.getElementById("donorSelectAll");
+            const donorSelectAllBox = document.getElementById("donorSelectAllBox");
+            const purposeSelectAll = document.getElementById("purposeSelectAll");
+            const purposeSelectAllBox = document.getElementById("purposeSelectAllBox");
+            const recipientSelectAll = document.getElementById("recipientSelectAll");
+            const recipientSelectAllBox = document.getElementById("recipientSelectAllBox");
+
+            if (donorSelectAll && !donorSelectAll._handlerAttached) {
+                donorSelectAll.addEventListener("click", () => {
+                    const isCurrentlyChecked = donorSelectAllBox.classList.contains('checked');
+                    if (isCurrentlyChecked) {
+                        // Clear all
+                        donors.forEach(d => hiddenDonors.add(d.name));
+                        donorSelectAllBox.classList.remove('checked');
+                        d3.selectAll('#donorLegend .legend-item-checkbox').classed('checked', false);
+                    } else {
+                        // Select all
+                        hiddenDonors.clear();
+                        donorSelectAllBox.classList.add('checked');
+                        d3.selectAll('#donorLegend .legend-item-checkbox').classed('checked', true);
+                    }
+                    updateVisualization();
+                });
+                donorSelectAll._handlerAttached = true;
+            }
+
+            if (purposeSelectAll && !purposeSelectAll._handlerAttached) {
+                purposeSelectAll.addEventListener("click", () => {
+                    const isCurrentlyChecked = purposeSelectAllBox.classList.contains('checked');
+                    if (isCurrentlyChecked) {
+                        // Clear all
+                        purposes.forEach(p => hiddenPurposes.add(p.name));
+                        purposeSelectAllBox.classList.remove('checked');
+                        d3.selectAll('#purposeLegend .legend-item-checkbox').classed('checked', false);
+                    } else {
+                        // Select all
+                        hiddenPurposes.clear();
+                        purposeSelectAllBox.classList.add('checked');
+                        d3.selectAll('#purposeLegend .legend-item-checkbox').classed('checked', true);
+                    }
+                    updateVisualization();
+                });
+                purposeSelectAll._handlerAttached = true;
+            }
+
+            if (recipientSelectAll && !recipientSelectAll._handlerAttached) {
+                recipientSelectAll.addEventListener("click", () => {
+                    const isCurrentlyChecked = recipientSelectAllBox.classList.contains('checked');
+                    if (isCurrentlyChecked) {
+                        // Clear all
+                        recipients.forEach(r => hiddenRecipients.add(r.name));
+                        recipientSelectAllBox.classList.remove('checked');
+                        d3.selectAll('#recipientLegend .legend-item-checkbox').classed('checked', false);
+                    } else {
+                        // Select all
+                        hiddenRecipients.clear();
+                        recipientSelectAllBox.classList.add('checked');
+                        d3.selectAll('#recipientLegend .legend-item-checkbox').classed('checked', true);
+                    }
+                    updateVisualization();
+                });
+                recipientSelectAll._handlerAttached = true;
+            }
+        }
+
+        function formatAmount(amount) {
+            if (amount >= 1e9) return (amount / 1e9).toFixed(2) + "B";
+            if (amount >= 1e6) return (amount / 1e6).toFixed(2) + "M";
+            if (amount >= 1e3) return (amount / 1e3).toFixed(2) + "K";
+            return amount.toFixed(2);
+        }
+
+    </script>
+</body>
+</html>
