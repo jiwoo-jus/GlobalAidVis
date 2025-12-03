@@ -118,7 +118,7 @@ This contextual data helps explain sudden changes in aid patterns during Visuali
 
 ### Visualization 3: Temporal Aid Flow Analysis
 
-**File:** `viz3_temporal_parallel_coordinates.html`
+**File:** `viz3_temporal_aid_flow_analysis.html`
 
 **Technique:** Temporal Bar Charts with Timeline
 
@@ -172,7 +172,7 @@ GlobalAidVis/
 ├── index.html                              # Main navigation page
 ├── viz1_chord_diagram.html                 # Visualization 1
 ├── viz2_sankey_diagram.html                # Visualization 2
-├── viz3_temporal_parallel_coordinates.html # Visualization 3
+├── viz3_temporal_aid_flow_analysis.html # Visualization 3
 ├── aiddata-countries-only.csv              # Original dataset
 ├── filtered_data.csv                       # Preprocessed data
 ├── historical_events.csv                   # Historical context data
