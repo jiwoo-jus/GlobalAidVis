@@ -4,6 +4,8 @@
 
 This project implements three interactive visualizations to explore financial aid flows between countries using the AidData dataset. Each visualization addresses specific analytical questions about donor-recipient relationships, aid purposes, and temporal patterns.
 
+Demo Video: https://youtu.be/winx9hgMTHA
+
 ## Dataset
 
 **Source:** AidData dataset containing financial transactions between countries for aid purposes.

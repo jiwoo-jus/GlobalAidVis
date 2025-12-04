@@ -6,21 +6,26 @@
     <title>Visualization 3: Temporal Aid Flow Analysis</title>
     <script src="https://d3js.org/d3.v7.min.js"></script>
     <style>
+        /* Allow scrolling so sections below the info panel remain visible */
+        html, body { overflow: auto; background: transparent !important; }
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             margin: 0;
             padding: 20px;
-            background-color: #f5f5f5;
+            background: transparent !important;
         }
         
         .container {
-            max-width: 1600px;
+            max-width: 1200px;
             margin: 0 auto;
-            background-color: white;
-            padding: 30px;
-            border-radius: 10px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            background-color: transparent;
+            padding: 30px 30px 48px 30px; /* extra bottom padding to finish box cleanly */
+            border-radius: 0;
+            box-shadow: none;
         }
+        /* Hide inner page title/subtitle when embedded */
+        .container > h1,
+        .container > .subtitle { display: none; }
         
         h1 {
             text-align: center;
@@ -93,6 +98,7 @@
             flex-direction: column;
             gap: 20px;
             margin-bottom: 20px;
+            overflow: visible; /* prevent clipping */
         }
         
         .snapshots-container {
@@ -108,7 +114,7 @@
             padding: 15px;
             border-radius: 8px;
             box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-            min-height: 360px;
+            min-height: 120px;
         }
         
         .snapshot h3 {
@@ -140,13 +146,13 @@
         }
         
         .bar-label {
-            font-size: 13px;
+            font-size: 12px;
             fill: #2c3e50;
             font-weight: 600;
         }
         
         .bar-value {
-            font-size: 12px;
+            font-size: 11px;
             fill: #7f8c8d;
             font-weight: 600;
         }
@@ -165,6 +171,9 @@
             width: 100%;
             margin-top: 20px;
         }
+        /* Make embedded SVGs responsive to parent width */
+        svg { max-width: 100%; height: auto; }
+        .timeline-container svg { width: 100% !important; height: auto !important; }
         
         .info-panel {
             display: flex;
@@ -548,26 +557,17 @@
 </head>
 <body>
     <div class="container">
-        <div style="margin-bottom: 20px;">
-            <a href="index.html" style="display: inline-flex; align-items: center; gap: 5px; color: #1e3a5f; text-decoration: none; font-weight: 600; font-size: 14px;">
-                <span>←</span> Back to Index
-            </a>
-        </div>
         <h1>Temporal Aid Flow Analysis</h1>
         <div class="subtitle">
             Exploring donation patterns between top 20 donors and top 10 recipients over time
         </div>
         
         <div class="controls">
-            <div class="control-group">
-                <label for="yearSlider">Year:</label>
-                <input type="range" id="yearSlider" class="year-slider" min="1973" max="2013" value="1973" step="1">
-                <span id="yearDisplay">1973</span>
-            </div>
             
             <div class="control-group">
                 <button id="playButton" class="play-button">▶ Play</button>
                 <label for="speedControl">Speed:</label>
+                <!-- Back to Index removed to avoid nested navigation inside iframe -->
                 <select id="speedControl">
                     <option value="1000">Slow</option>
                     <option value="500" selected>Medium</option>
@@ -712,14 +712,14 @@
             const minYear = d3.min(years);
             const maxYear = d3.max(years);
             
-            // Update slider
-            d3.select('#yearSlider')
-                .attr('min', minYear)
-                .attr('max', maxYear)
-                .attr('value', minYear);
+            // Current year state
+            let currentYear = minYear;
             
             // Set up dimensions
-            const timelineWidth = 1500;
+            // Timeline width responsive to container
+            const containerEl = document.querySelector('.container');
+            const contentWidth = containerEl ? containerEl.clientWidth : 1200;
+            const timelineWidth = Math.max(800, Math.min(1200, contentWidth - 20));
             const timelineHeight = 200;
             const timelineMargin = {top: 20, right: 50, bottom: 40, left: 50};
             
@@ -751,9 +751,9 @@
             purposeColorScale.domain(allPurposes);
             
             // Snapshot dimensions (adjusted for 5 rows)
-            const snapshotWidth = 650;
-            const snapshotHeight = 320;
-            const snapshotMargin = {top: 10, right: 40, bottom: 20, left: 300};
+            let snapshotWidth = 560; // will be computed from parent at render
+            const snapshotHeight = 220; // base; actual height is computed per dataset
+            const snapshotMargin = {top: 6, right: 30, bottom: 10, left: 220};
             
             // Create timeline
             function createTimeline() {
@@ -827,12 +827,33 @@
             }
             
             const {xTimeline} = createTimeline();
+            const innerWidth = timelineWidth - timelineMargin.left - timelineMargin.right;
+            const innerHeight = timelineHeight - timelineMargin.top - timelineMargin.bottom;
             
             // Year marker on timeline
             const yearMarker = timelineG.append('line')
                 .attr('class', 'year-marker')
                 .attr('y1', 0)
                 .attr('y2', timelineHeight - timelineMargin.top - timelineMargin.bottom);
+
+            // Year label near marker
+            const yearLabelText = timelineG.append('text')
+                .attr('class', 'year-label')
+                .attr('y', -6)
+                .attr('text-anchor', 'middle')
+                .text(minYear);
+
+            function updateYearUI(year) {
+                yearMarker.attr('x1', xTimeline(year)).attr('x2', xTimeline(year));
+                yearLabelText.attr('x', xTimeline(year)).text(year);
+            }
+
+            function setYear(year) {
+                const y = Math.max(minYear, Math.min(maxYear, Math.round(year)));
+                currentYear = y;
+                updateVisualization(currentYear);
+                updateYearUI(currentYear);
+            }
             
             // Helper function to format currency
             function formatCurrency(value) {
@@ -845,21 +866,31 @@
             function createBarChart(svgId, data, color, chartType, isFlow = false) {
                 const svg = d3.select(svgId);
                 svg.selectAll('*').remove();
-                
-                svg.attr('width', snapshotWidth)
-                   .attr('height', snapshotHeight);
+                // Compute responsive width from parent container
+                try {
+                    const parent = document.querySelector(svgId).parentElement;
+                    const parentWidth = parent ? parent.clientWidth : snapshotWidth;
+                    snapshotWidth = Math.max(420, Math.min(600, parentWidth - 20));
+                } catch(e) { /* no-op */ }
+
+                // Layout constants for bar sizes (increased for better visibility)
+                const barHeight = 18; // taller bar
+                const barGap = 6;    // larger gap between bars
+                const n = Math.max(0, data.length);
+                const innerChartHeight = n > 0 ? (n * barHeight + Math.max(0, n - 1) * barGap) : 0;
+                const effectiveHeight = snapshotMargin.top + innerChartHeight + snapshotMargin.bottom;
+
+                // Use viewBox for responsive scaling
+                svg.attr('viewBox', `0 0 ${snapshotWidth} ${effectiveHeight}`)
+                   .attr('preserveAspectRatio', 'xMidYMid meet')
+                   .style('width', '100%')
+                   .style('height', 'auto');
                 
                 const g = svg.append('g')
                     .attr('transform', `translate(${snapshotMargin.left},${snapshotMargin.top})`);
                 
                 const width = snapshotWidth - snapshotMargin.left - snapshotMargin.right;
-                const height = snapshotHeight - snapshotMargin.top - snapshotMargin.bottom;
-                
-                // Y scale for items
-                const yScale = d3.scaleBand()
-                    .domain(data.map((d, i) => i))
-                    .range([0, height])
-                    .padding(0.25);
+                const height = effectiveHeight - snapshotMargin.top - snapshotMargin.bottom;
                 
                 // X scale for amounts
                 const maxAmount = d3.max(data, d => d.amount) || 1;
@@ -870,7 +901,7 @@
                 // Draw bars
                 data.forEach((d, i) => {
                     const barGroup = g.append('g')
-                        .attr('transform', `translate(0,${yScale(i)})`);
+                        .attr('transform', `translate(0,${i * (barHeight + barGap)})`);
                     
                     // Label on the left - truncate long text
                     let labelText = d.label;
@@ -888,10 +919,10 @@
                     const labelElement = barGroup.append('text')
                         .attr('class', 'bar-label')
                         .attr('x', -8)
-                        .attr('y', yScale.bandwidth() / 2)
+                        .attr('y', barHeight / 2)
                         .attr('dy', '0.35em')
                         .attr('text-anchor', 'end')
-                        .style('font-size', '13px')
+                        .style('font-size', '11px')
                         .style('font-weight', '600')
                         .text(labelText);
                     
@@ -907,12 +938,12 @@
                         .attr('data-type', chartType)
                         .attr('x', 0)
                         .attr('y', 0)
-                        .attr('height', yScale.bandwidth())
+                        .attr('height', barHeight)
                         .attr('width', xScale(d.amount))
                         .attr('fill', typeof color === 'function' ? color(d.label) : color)
                         .attr('stroke', '#fff')
                         .attr('stroke-width', 1)
-                        .attr('rx', 2);
+                        .attr('rx', 1);
                     
                     // Tooltip
                     bar.append('title')
@@ -932,9 +963,9 @@
                     barGroup.append('text')
                         .attr('class', 'bar-value')
                         .attr('x', xScale(d.amount) + 6)
-                        .attr('y', yScale.bandwidth() / 2)
+                        .attr('y', barHeight / 2)
                         .attr('dy', '0.35em')
-                        .style('font-size', '12px')
+                        .style('font-size', '10px')
                         .style('font-weight', '600')
                         .style('fill', '#555')
                         .text(formatCurrency(d.amount));
@@ -1222,14 +1253,39 @@
                 
             }
             
-            // Year slider control
-            const yearSlider = d3.select('#yearSlider');
-            const yearDisplay = d3.select('#yearDisplay');
-            
-            yearSlider.on('input', function() {
-                const year = +this.value;
-                yearDisplay.text(year);
-                updateVisualization(year);
+            // Make timeline draggable and clickable to scrub year
+            const drag = d3.drag()
+                .on('start', (event) => {
+                    // Pause if playing while dragging
+                    if (isPlaying) {
+                        isPlaying = false;
+                        playButton.text('▶ Play').classed('playing', false);
+                        clearInterval(playInterval);
+                    }
+                })
+                .on('drag', (event) => {
+                    const [x] = d3.pointer(event, timelineG.node());
+                    const clampedX = Math.max(0, Math.min(innerWidth, x));
+                    const yr = xTimeline.invert(clampedX);
+                    setYear(yr);
+                })
+                .on('end', () => {});
+
+            timelineG.append('rect')
+                .attr('x', 0)
+                .attr('y', 0)
+                .attr('width', innerWidth)
+                .attr('height', innerHeight)
+                .attr('fill', 'transparent')
+                .style('cursor', 'ew-resize')
+                .call(drag);
+
+            // Also support click-to-seek on timeline area
+            timelineG.on('click', (event) => {
+                const [x] = d3.pointer(event, timelineG.node());
+                const clampedX = Math.max(0, Math.min(innerWidth, x));
+                const yr = xTimeline.invert(clampedX);
+                setYear(yr);
             });
             
             // Play functionality
@@ -1243,16 +1299,11 @@
                     playButton.text('⏸ Pause').classed('playing', true);
                     
                     const speed = +d3.select('#speedControl').property('value');
-                    let currentYear = +yearSlider.property('value');
-                    
+                    let tickYear = currentYear;
                     playInterval = setInterval(() => {
-                        currentYear++;
-                        if (currentYear > maxYear) {
-                            currentYear = minYear;
-                        }
-                        yearSlider.property('value', currentYear);
-                        yearDisplay.text(currentYear);
-                        updateVisualization(currentYear);
+                        tickYear = tickYear + 1;
+                        if (tickYear > maxYear) tickYear = minYear;
+                        setYear(tickYear);
                     }, speed);
                 } else {
                     isPlaying = false;
@@ -1271,20 +1322,9 @@
             });
             
             // Filter controls
-            d3.select('#filterDonor').on('change', () => {
-                const year = +yearSlider.property('value');
-                updateVisualization(year);
-            });
-            
-            d3.select('#filterRecipient').on('change', () => {
-                const year = +yearSlider.property('value');
-                updateVisualization(year);
-            });
-            
-            d3.select('#minAmount').on('change', () => {
-                const year = +yearSlider.property('value');
-                updateVisualization(year);
-            });
+            d3.select('#filterDonor').on('change', () => setYear(currentYear));
+            d3.select('#filterRecipient').on('change', () => setYear(currentYear));
+            d3.select('#minAmount').on('change', () => setYear(currentYear));
             
             // Toggle functionality for info panel
             d3.select('#infoPanelToggle').on('click', function() {
@@ -1300,8 +1340,10 @@
                 }
             });
             
-            // Initial visualization
-            updateVisualization(minYear);
+            // Initial visualization and UI
+            setYear(minYear);
+            // Auto-start playback once initialized
+            // playButton.dispatch('click');
         }).catch(error => {
             console.error('Error loading data:', error);
         });
